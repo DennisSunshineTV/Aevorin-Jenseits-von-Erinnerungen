@@ -69,6 +69,68 @@ function migrate(PDO $pdo): void
         ip_hash CHAR(64) NOT NULL,
         at INT NOT NULL
     )$suffix");
+    // Spalten für die Admin-Übersicht (Fortschritt, IP, Betriebssystem, online)
+    $columns = [
+        'last_seen' => 'INT NOT NULL DEFAULT 0',
+        'chapter' => 'INT NOT NULL DEFAULT 0',
+        'section' => "VARCHAR(120) NOT NULL DEFAULT ''",
+        'ip' => "VARCHAR(45) NOT NULL DEFAULT ''",
+        'os' => "VARCHAR(40) NOT NULL DEFAULT ''",
+    ];
+    $have = [];
+    if ($mysql) {
+        foreach ($pdo->query('SHOW COLUMNS FROM users')->fetchAll() as $c) {
+            $have[] = $c['Field'];
+        }
+    } else {
+        foreach ($pdo->query('PRAGMA table_info(users)')->fetchAll() as $c) {
+            $have[] = $c['name'];
+        }
+    }
+    foreach ($columns as $name => $type) {
+        if (!in_array($name, $have, true)) {
+            $pdo->exec("ALTER TABLE users ADD COLUMN $name $type");
+        }
+    }
+}
+
+/** Betriebssystem grob aus dem User-Agent */
+function detectOs(): string
+{
+    $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+    if (preg_match('/iPhone|iPad|iPod/', $ua)) {
+        return 'iOS';
+    }
+    if (strpos($ua, 'Android') !== false) {
+        return 'Android';
+    }
+    if (strpos($ua, 'Windows') !== false) {
+        return 'Windows';
+    }
+    if (strpos($ua, 'CrOS') !== false) {
+        return 'ChromeOS';
+    }
+    if (strpos($ua, 'Macintosh') !== false || strpos($ua, 'Mac OS X') !== false) {
+        return 'macOS';
+    }
+    if (strpos($ua, 'Linux') !== false) {
+        return 'Linux';
+    }
+    return 'Unbekannt';
+}
+
+/** Merkt sich, wann und von wo das Konto zuletzt aktiv war */
+function touchUser(int $id, ?int $chapter = null, ?string $section = null): void
+{
+    $sql = 'UPDATE users SET last_seen = ?, ip = ?, os = ?';
+    $args = [time(), substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45), detectOs()];
+    if ($chapter !== null) {
+        $sql .= ', chapter = ?, section = ?';
+        $args[] = $chapter;
+        $args[] = function_exists('mb_substr') ? mb_substr((string) $section, 0, 120) : substr((string) $section, 0, 120);
+    }
+    $args[] = $id;
+    db()->prepare($sql . ' WHERE id = ?')->execute($args);
 }
 
 // ---------------------------------------------------------------- Hilfen
@@ -98,6 +160,7 @@ function publicUser(array $u): array
 
 function startSession(array $u): array
 {
+    touchUser((int) $u['id']);
     $token = bin2hex(random_bytes(32));
     $pdo = db();
     $pdo->prepare('DELETE FROM sessions WHERE expires_at < ?')->execute([time()]);
@@ -159,8 +222,9 @@ function register(array $in): void
     $username = trim((string) ($in['username'] ?? ''));
     $email = trim((string) ($in['email'] ?? ''));
     $password = (string) ($in['password'] ?? '');
-    if (!preg_match('/^[A-Za-z0-9]{8,20}$/', $username)) {
-        fail(400, 'Der Benutzername muss 8–20 Zeichen lang sein und darf nur Buchstaben und Zahlen enthalten.');
+    // 8–16 Zeichen, nur Buchstaben und Zahlen, mindestens ein Buchstabe (nur Zahlen geht nicht)
+    if (!preg_match('/^(?=.*[A-Za-z])[A-Za-z0-9]{8,16}$/', $username)) {
+        fail(400, 'Der Benutzername muss 8–16 Zeichen lang sein, mindestens einen Buchstaben enthalten und darf nur Buchstaben und Zahlen haben.');
     }
     if (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         fail(400, 'Bitte gib eine gültige E-Mail-Adresse ein.');
@@ -234,18 +298,32 @@ try {
         case 'me':
             respond(200, ['ok' => true, 'user' => publicUser(requireUser($in))]);
             break;
+        case 'ping':
+            $u = requireUser($in);
+            touchUser((int) $u['id'], max(0, min(99, (int) ($in['chapter'] ?? 0))), (string) ($in['section'] ?? ''));
+            respond(200, ['ok' => true]);
+            break;
         case 'logout':
             $token = (string) ($in['token'] ?? '');
+            $st = db()->prepare('SELECT user_id FROM sessions WHERE token_hash = ?');
+            $st->execute([hash('sha256', $token)]);
+            $s = $st->fetch();
+            if ($s) {
+                db()->prepare('UPDATE users SET last_seen = 0 WHERE id = ?')->execute([$s['user_id']]);
+            }
             db()->prepare('DELETE FROM sessions WHERE token_hash = ?')->execute([hash('sha256', $token)]);
             respond(200, ['ok' => true]);
             break;
         case 'admin_users':
             requireAdmin($in);
-            $rows = db()->query('SELECT id, username, email, role, banned, created_at FROM users ORDER BY created_at DESC')->fetchAll();
+            $rows = db()->query('SELECT id, username, email, role, banned, created_at, last_seen, chapter, section, ip, os FROM users ORDER BY created_at DESC')->fetchAll();
             foreach ($rows as &$r) {
                 $r['id'] = (int) $r['id'];
                 $r['banned'] = (int) $r['banned'] === 1;
                 $r['created_at'] = (int) $r['created_at'];
+                $r['chapter'] = (int) $r['chapter'];
+                $r['online'] = (int) $r['last_seen'] > time() - 90;
+                $r['last_seen'] = (int) $r['last_seen'];
             }
             respond(200, ['ok' => true, 'users' => $rows]);
             break;

@@ -4,9 +4,11 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node spiel/dev-server.mjs",
+    "dev:platzhalter": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "spiel": "node spiel/build.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
