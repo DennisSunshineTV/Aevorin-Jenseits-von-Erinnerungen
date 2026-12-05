@@ -2,6 +2,10 @@
 
 ## Neu
 
+- Admin-Menü „Gegenstände & Fragmente …“: zeigt alle Gegenstände mit ✓/○. Jeder lässt sich einzeln geben oder wegnehmen; dazu Fragmente (0–5), „Herzen auffüllen“ und „Alle geben“.
+- Admin-Menü „Achievements freischalten …“: Liste aller Achievements. Jedes lässt sich einzeln an- oder ausschalten; dazu „Alle freischalten“.
+- „Achievements zurücksetzen“ fragt erst: „Möchtest du alle Achievements zurücksetzen?“ (Ja / Nein, „Nein“ ist vorgewählt).
+- „Benutzer verwalten“: Ein Klick auf ein Konto (auch das eigene) öffnet die Auswahl „porten nach“ mit Kapitel und Abschnitt (oder Kapitelanfang). Das eigene Konto wird sofort geportet. Andere Spieler werden innerhalb von 30 Sekunden geportet, wenn sie online sind, sonst beim nächsten Einloggen. Sie sehen dann die Meldung „Der Admin hat dich zu Kapitel … geportet.“
 - Konto-Pflicht: „Neues Spiel“ und „Fortsetzen“ gehen erst, wenn man registriert und eingeloggt ist. Sonst öffnet sich das Registrieren-Fenster.
 - Benutzername: 8–16 Zeichen, nur Buchstaben oder Buchstaben mit Zahlen. Nur Zahlen oder Sonderzeichen werden abgelehnt (im Spiel und auf dem Server).
 - Admin-Übersicht „Benutzer verwalten“: Status online (grün) / offline (rot), E-Mail, Kapitel und Abschnitt, IP-Adresse und Betriebssystem. Die Liste aktualisiert sich alle 15 Sekunden.
@@ -38,12 +42,13 @@
 - Neue, besser lesbare Schrift (Jersey 10, etwas dünner gezeichnet) für Menüs, Dialoge und Anzeigen. Ziffern und Umlaute sind klar erkennbar. Das Logo „AEVORIN“ und der Untertitel bleiben in der alten Schrift.
 - Der Benutzername oben rechts steht jetzt in einem Kasten in derselben Größe wie die Knöpfe.
 - Die Namen über den Dialogen stehen mittig in ihrem Kästchen.
+- Die Admin-Listen zeigen höchstens 7 Einträge und scrollen mit (▲/▼). „Kapitel 9“ und „Zurück“ stehen so wieder im Fenster.
 - Das Kapitel-Menü rückt die Einträge enger zusammen, damit 9 und mehr Kapitel hineinpassen.
 
 ## Hinweise
 
-- Neue Dateien: `dist/assets/index-x9OyUL9K.js` und `dist/assets/jersey-10.woff2`. Beide müssen mit `git add -f` hinzugefügt werden.
-- `dist/api/account.php` ist geändert und muss neu auf den Webspace. Die neuen Datenbank-Spalten legt das Skript beim ersten Aufruf selbst an.
+- Neue Dateien: `dist/assets/index-ef7dlJVU.js` und `dist/assets/jersey-10.woff2`. Beide müssen mit `git add -f` hinzugefügt werden.
+- `dist/api/account.php` ist geändert und muss neu auf den Webspace. Neu sind die Aktion `admin_teleport` und die Spalte `teleport`. Die neuen Datenbank-Spalten legt das Skript beim ersten Aufruf selbst an.
 - Auf dem Webspace wird Sysadmin, wer in `config.php` als `ADMIN_USERNAME` eingetragen ist.
 - Die IP-Adressen sind personenbezogene Daten. Darauf sollte die Datenschutzerklärung hinweisen.
 

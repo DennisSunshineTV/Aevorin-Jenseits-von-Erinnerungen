@@ -76,6 +76,7 @@ function migrate(PDO $pdo): void
         'section' => "VARCHAR(120) NOT NULL DEFAULT ''",
         'ip' => "VARCHAR(45) NOT NULL DEFAULT ''",
         'os' => "VARCHAR(40) NOT NULL DEFAULT ''",
+        'teleport' => "VARCHAR(16) NOT NULL DEFAULT ''",
     ];
     $have = [];
     if ($mysql) {
@@ -301,7 +302,15 @@ try {
         case 'ping':
             $u = requireUser($in);
             touchUser((int) $u['id'], max(0, min(99, (int) ($in['chapter'] ?? 0))), (string) ($in['section'] ?? ''));
-            respond(200, ['ok' => true]);
+            $out = ['ok' => true];
+            // Vom Admin angeordnetes Porten genau einmal ausliefern
+            $st = db()->prepare('SELECT teleport FROM users WHERE id = ?');
+            $st->execute([$u['id']]);
+            if (preg_match('/^(\d+):(\d+)$/', (string) $st->fetchColumn(), $m)) {
+                $out['teleport'] = ['chapter' => (int) $m[1], 'section' => (int) $m[2]];
+                db()->prepare("UPDATE users SET teleport = '' WHERE id = ?")->execute([$u['id']]);
+            }
+            respond(200, $out);
             break;
         case 'logout':
             $token = (string) ($in['token'] ?? '');
@@ -335,6 +344,19 @@ try {
             if ($banned) {
                 db()->prepare('DELETE FROM sessions WHERE user_id = ?')->execute([$u['id']]);
             }
+            respond(200, ['ok' => true]);
+            break;
+        case 'admin_teleport':
+            requireAdmin($in);
+            $st = db()->prepare('SELECT id FROM users WHERE id = ?');
+            $st->execute([(int) ($in['id'] ?? 0)]);
+            $id = $st->fetchColumn();
+            if ($id === false) {
+                fail(404, 'Dieses Konto gibt es nicht.');
+            }
+            $chapter = max(1, min(20, (int) ($in['chapter'] ?? 1)));
+            $section = max(0, min(10, (int) ($in['section'] ?? 0)));
+            db()->prepare('UPDATE users SET teleport = ? WHERE id = ?')->execute([$chapter . ':' . $section, (int) $id]);
             respond(200, ['ok' => true]);
             break;
         case 'admin_delete':

@@ -9109,7 +9109,14 @@ async function S() {
 }
 // Meldet dem Server Kapitel und Abschnitt (für die Admin-Übersicht und den Online-Status)
 async function kPing(e) {
-	await y(`ping`, e);
+	return y(`ping`, e);
+}
+async function kAdminTeleport(e, t, n) {
+	await y(`admin_teleport`, {
+		id: e,
+		chapter: t,
+		section: n
+	});
 }
 async function ae(e, t) {
 	await y(`admin_ban`, {
@@ -9154,9 +9161,9 @@ function ce({ game: e }) {
 		if (!t || !e) return;
 		let n = ``, r = 0, i = window.setInterval(() => {
 			let t = e.progressInfo(), i = JSON.stringify(t);
-			(i !== n || Date.now() - r > 3e4) && (n = i, r = Date.now(), kPing(t).catch(() => {}));
+			(i !== n || Date.now() - r > 3e4) && (n = i, r = Date.now(), kPing(t).then((t) => t?.teleport && e.adminTeleport(t.teleport.chapter, t.teleport.section, !0), () => {}));
 		}, 2e3);
-		return kPing(e.progressInfo()).catch(() => {}), r = Date.now(), () => window.clearInterval(i);
+		return kPing(e.progressInfo()).then((t) => t?.teleport && e.adminTeleport(t.teleport.chapter, t.teleport.section, !0), () => {}), r = Date.now(), () => window.clearInterval(i);
 	}, [t, e]), (0, l.useEffect)(() => {
 		e?.setInputBlocked(r !== null);
 	}, [e, r]);
@@ -9198,7 +9205,11 @@ function ce({ game: e }) {
 			onClose: s,
 			onSwitch: () => i(`register`)
 		}),
-		r === `users` && (0, C.jsx)(fe, { onClose: s })
+		r === `users` && (0, C.jsx)(fe, {
+			onClose: s,
+			game: e,
+			me: t
+		})
 	] });
 }
 function le({ title: e, onClose: t, children: n, wide: r = !1 }) {
@@ -9397,7 +9408,58 @@ function de({ onClose: e, onSwitch: t }) {
 		})
 	});
 }
-function fe({ onClose: e }) {
+function kPortPanel({ user: e, ch: t, setCh: n, sec: r, setSec: i, busy: a, onPort: o, onCancel: s }) {
+	let c = {
+		background: `#1b1a2e`,
+		color: `#fff`,
+		border: `2px solid #4a4466`,
+		borderRadius: `4px`,
+		padding: `6px 8px`,
+		font: `15px "Pixelify Sans", monospace`,
+		maxWidth: `100%`
+	};
+	return (0, C.jsxs)(`div`, {
+		style: { display: `flex`, flexWrap: `wrap`, gap: `8px`, alignItems: `center`, margin: `0 0 12px`, padding: `10px`, border: `2px solid #ff9ad8`, borderRadius: `6px` },
+		children: [
+			(0, C.jsxs)(`b`, {
+				style: { color: `#ff9ad8` },
+				children: [e.username, ` porten nach:`]
+			}),
+			(0, C.jsx)(`select`, {
+				style: c,
+				value: t,
+				onChange: (e) => (n(Number(e.target.value)), i(0)),
+				children: bi.map((e, t) => (0, C.jsx)(`option`, {
+					value: t + 1,
+					children: e.title
+				}, t))
+			}),
+			(0, C.jsx)(`select`, {
+				style: c,
+				value: r,
+				onChange: (e) => i(Number(e.target.value)),
+				children: [(0, C.jsx)(`option`, {
+					value: 0,
+					children: `Kapitelanfang`
+				}, 0), ...bi[t - 1].sections.map((e, t) => (0, C.jsx)(`option`, {
+					value: t + 1,
+					children: `Abschnitt ${t + 1}: ${e}`
+				}, t + 1))]
+			}),
+			(0, C.jsx)(`button`, {
+				disabled: a,
+				onClick: o,
+				children: `Porten`
+			}),
+			(0, C.jsx)(`button`, {
+				onClick: s,
+				children: `Abbrechen`
+			})
+		]
+	});
+}
+function fe({ onClose: e, game: kGame, me: kMe }) {
+	let [kSel, kSetSel] = (0, l.useState)(null), [kCh, kSetCh] = (0, l.useState)(1), [kSec, kSetSec] = (0, l.useState)(0), [kMsg, kSetMsg] = (0, l.useState)(``);
 	let [t, n] = (0, l.useState)(null), [r, i] = (0, l.useState)(``), [a, o] = (0, l.useState)(!1), s = async () => {
 		try {
 			let e = await S();
@@ -9431,9 +9493,25 @@ function fe({ onClose: e }) {
 				children: r
 			}),
 			!t && !r && (0, C.jsx)(`p`, { children: `Lade Benutzer …` }),
+			kMsg && (0, C.jsx)(`p`, {
+				className: `ok`,
+				style: { marginTop: 0 },
+				children: kMsg
+			}),
 			t && (0, C.jsxs)(C.Fragment, { children: [(0, C.jsxs)(`p`, {
 				className: `muted`,
-				children: [t.length, ` registrierte Konten`]
+				children: [t.length, ` registrierte Konten · Klicke auf ein Konto, um es in ein Kapitel zu porten.`]
+			}), kSel && (0, C.jsx)(kPortPanel, {
+				user: kSel,
+				ch: kCh,
+				setCh: kSetCh,
+				sec: kSec,
+				setSec: kSetSec,
+				busy: a,
+				onCancel: () => kSetSel(null),
+				onPort: () => kSel.id === kMe?.id ? (kGame?.adminTeleport(kCh, kSec), e()) : void c(async () => {
+					await kAdminTeleport(kSel.id, kCh, kSec), kSetMsg(`${kSel.username} wird ${kSel.online ? `innerhalb von 30 Sekunden` : `beim nächsten Einloggen`} nach Kapitel ${kCh}${kSec ? `, Abschnitt ${kSec}` : ``} geportet.`), kSetSel(null);
+				})
 			}), (0, C.jsx)(`div`, {
 				className: `user-list`,
 				children: (0, C.jsxs)(`table`, { children: [(0, C.jsx)(`thead`, { children: (0, C.jsxs)(`tr`, { children: [
@@ -9447,6 +9525,8 @@ function fe({ onClose: e }) {
 					(0, C.jsx)(`th`, {})
 				] }) }), (0, C.jsx)(`tbody`, { children: t.map((e) => (0, C.jsxs)(`tr`, {
 					className: e.banned ? `banned` : ``,
+					style: { cursor: `pointer`, background: kSel?.id === e.id ? `rgba(255, 154, 216, 0.14)` : void 0 },
+					onClick: (t) => t.target.closest(`button`) || (kSetSel(e), kSetCh(Math.max(1, Math.min(bi.length, e.chapter || 1))), kSetSec(0), kSetMsg(``)),
 					children: [
 						(0, C.jsxs)(`td`, {
 							title: e.online ? `online` : e.last_seen ? `zuletzt online: ${new Date(e.last_seen * 1e3).toLocaleString(`de-DE`)}` : `offline`,
@@ -9595,6 +9675,40 @@ function Ce(e) {
 		let t = xe();
 		if (t[e]) return;
 		t[e] = !0, localStorage.setItem(be, JSON.stringify(t));
+	} catch {}
+}
+// Admin: Gegenstände und Achievements einzeln verwalten
+var kItemNames = [
+	[`sword`, `Altes Schwert`],
+	[`pendant`, `Anhänger`],
+	[`key`, `Alter Schlüssel`],
+	[`planks`, `Bretter`],
+	[`woodkey`, `Kleiner Holzschlüssel`],
+	[`seed`, `Erinnerungs-Samen`],
+	[`light`, `Licht der Wahrheit`],
+	[`hstone`, `Hüterstein`]
+];
+var kAchKeys = [
+	[`fragments`],
+	[`light`],
+	[`truth`],
+	[`endingA`, `endingB`],
+	[`complete`]
+];
+var kAdminSubBack = {
+	adminItems: 2,
+	adminAch: 3,
+	adminAchReset: 4
+};
+// Setzt ein Achievement (i) oder alle (i < 0). Danach zählen nur noch gespeicherte Achievements.
+function kAchSet(e, t, n) {
+	let r = xe();
+	r._reset || e.achievements().forEach((e, t) => {
+		for (let n of kAchKeys[t]) r[n] = !!r[n] || e.done;
+	}), r._reset = !0;
+	for (let e of t < 0 ? kAchKeys.flat() : kAchKeys[t]) r[e] = n;
+	try {
+		localStorage.setItem(be, JSON.stringify(r));
 	} catch {}
 }
 function we(e) {
@@ -21544,6 +21658,11 @@ var Ya = class {
 	setAccountHandler(e) {
 		this.onNeedAccount = e;
 	}
+	adminTeleport(e, t, n = !1) {
+		Oe[e - 1] && (this.resume(k(e, Math.max(1, t || 1))), n && setTimeout(() => {
+			this.mode === `play` && !this.dialogue && this.system(`Der Admin hat dich zu Kapitel ${e}${t ? `, Abschnitt ${t}` : ``} geportet.`);
+		}, 1800));
+	}
 	progressInfo() {
 		let e = this.mode === `play` ? this.save : ye();
 		if (!e) return {
@@ -22133,11 +22252,11 @@ var Ya = class {
 				},
 				{
 					id: `items`,
-					label: `Alle Gegenstände & Fragmente`
+					label: `Gegenstände & Fragmente …`
 				},
 				{
 					id: `achAll`,
-					label: `Achievements freischalten`
+					label: `Achievements freischalten …`
 				},
 				{
 					id: `achReset`,
@@ -22152,6 +22271,49 @@ var Ya = class {
 					label: `Zurück`
 				}
 			];
+			case `adminItems`: return [
+				...kItemNames.map(([e, t]) => ({
+					id: `item_${e}`,
+					label: `${this.save.items[e] ? `✓` : `○`} ${t}`
+				})),
+				{
+					id: `frag`,
+					label: `Erinnerungsfragmente: ${this.save.fragments}/5`
+				},
+				{
+					id: `heal`,
+					label: `Herzen auffüllen`
+				},
+				{
+					id: `allItems`,
+					label: `Alle geben`
+				},
+				{
+					id: `back`,
+					label: `Zurück`
+				}
+			];
+			case `adminAch`: return [
+				...this.achievements().map((e, t) => ({
+					id: `ach_${t}`,
+					label: `${e.done ? `✓` : `○`} ${e.name}`
+				})),
+				{
+					id: `achAllOn`,
+					label: `Alle freischalten`
+				},
+				{
+					id: `back`,
+					label: `Zurück`
+				}
+			];
+			case `adminAchReset`: return [{
+				id: `yes`,
+				label: `Ja`
+			}, {
+				id: `no`,
+				label: `Nein`
+			}];
 			case `adminCh`: return [...bi.map((e, t) => ({
 				id: `ch${t + 1}`,
 				label: e.title
@@ -22211,9 +22373,9 @@ var Ya = class {
 			let t = n.slice(4);
 			e.wasPressed(`left`) && this.nudgeVolume(t, -1), e.wasPressed(`right`) && this.nudgeVolume(t, 1);
 		}
-		if (e.wasPressed(`menu`)) this.pauseView === `main` ? this.paused = !1 : this.pauseView === `adminSec` ? this.pauseGo(`adminCh`, this.adminCh - 1) : this.pauseView === `adminCh` ? this.pauseGo(`admin`, 0) : this.pauseGo(`main`, this.pauseView === `settings` ? 1 : 3), this.sfx(`select`);
+		if (e.wasPressed(`menu`)) this.pauseView === `main` ? this.paused = !1 : this.pauseView === `adminSec` ? this.pauseGo(`adminCh`, this.adminCh - 1) : this.pauseView === `adminCh` ? this.pauseGo(`admin`, 0) : kAdminSubBack[this.pauseView] !== void 0 ? this.pauseGo(`admin`, kAdminSubBack[this.pauseView]) : this.pauseGo(`main`, this.pauseView === `settings` ? 1 : 3), this.sfx(`select`);
 		else if (e.wasPressed(`action`) && !n.startsWith(`vol_`)) {
-			if (this.sfx(`confirm`), n === `back`) this.pauseView === `adminSec` ? this.pauseGo(`adminCh`, this.adminCh - 1) : this.pauseView === `adminCh` ? this.pauseGo(`admin`, 0) : this.pauseGo(`main`, this.pauseView === `settings` ? 1 : 3);
+			if (this.sfx(`confirm`), n === `back`) this.pauseView === `adminSec` ? this.pauseGo(`adminCh`, this.adminCh - 1) : this.pauseView === `adminCh` ? this.pauseGo(`admin`, 0) : kAdminSubBack[this.pauseView] !== void 0 ? this.pauseGo(`admin`, kAdminSubBack[this.pauseView]) : this.pauseGo(`main`, this.pauseView === `settings` ? 1 : 3);
 			else switch (this.pauseView) {
 				case `main`:
 					n === `resume` ? this.paused = !1 : n === `settings` ? this.pauseGo(`settings`) : n === `ach` ? this.pauseGo(`ach`) : n === `admin` && ee() ? this.pauseGo(`admin`) : n === `quit` && (this.persist(), this.toTitle());
@@ -22225,10 +22387,31 @@ var Ya = class {
 					if (!ee()) return this.pauseGo(`main`);
 					if (n === `jump`) this.pauseGo(`adminCh`);
 					else if (n === `god`) this.god = !this.god;
-					else if (n === `items`) {
-						for (let e of Object.keys(this.save.items)) this.save.items[e] = !0;
-						this.save.fragments = 5, this.save.hp = this.save.maxHp, we(this.save);
-					} else n === `achAll` ? Se(!0) : n === `achReset` ? Se(!1) : n === `users` && this.onOpenUsers?.();
+					else n === `items` ? this.pauseGo(`adminItems`) : n === `achAll` ? this.pauseGo(`adminAch`) : n === `achReset` ? this.pauseGo(`adminAchReset`, 1) : n === `users` && this.onOpenUsers?.();
+					return;
+				case `adminItems`:
+					if (!ee()) return this.pauseGo(`main`);
+					if (n.startsWith(`item_`)) {
+						let e = n.slice(5);
+						this.save.items[e] = !this.save.items[e];
+					} else if (n === `frag`) this.save.fragments = (this.save.fragments + 1) % 6;
+					else if (n === `heal`) this.save.hp = this.save.maxHp;
+					else if (n === `allItems`) {
+						for (let [e] of kItemNames) this.save.items[e] = !0;
+						this.save.fragments = 5, this.save.hp = this.save.maxHp;
+					}
+					we(this.save);
+					return;
+				case `adminAch`:
+					if (!ee()) return this.pauseGo(`main`);
+					n === `achAllOn` ? kAchSet(this, -1, !0) : n.startsWith(`ach_`) && (() => {
+						let e = Number(n.slice(4));
+						kAchSet(this, e, !this.achievements()[e].done);
+					})();
+					return;
+				case `adminAchReset`:
+					if (!ee()) return this.pauseGo(`main`);
+					n === `yes` && kAchSet(this, -1, !1), this.pauseGo(`admin`, 4);
 					return;
 				case `adminCh`:
 					this.adminCh = Number(n.slice(2)), this.pauseGo(`adminSec`);
@@ -22241,32 +22424,32 @@ var Ya = class {
 		}
 	}
 	achievements() {
-		let e = xe(), t = this.save, n = t.flags, r = (!!e.endingA || !!n.endingA) && (!!e.endingB || !!n.endingB);
+		let e = xe(), t = this.save, n = t.flags, r = (!!e.endingA || !e._reset && !!n.endingA) && (!!e.endingB || !e._reset && !!n.endingB);
 		return [
 			{
 				name: `Alle fünf Erinnerungsfragmente`,
 				hint: `Finde alle fünf Erinnerungsfragmente.`,
-				done: !!e.fragments || t.fragments >= 5
+				done: !!e.fragments || !e._reset && t.fragments >= 5
 			},
 			{
 				name: `Das vollständige Licht der Erinnerung`,
 				hint: `Vereine die fünf Fragmente.`,
-				done: !!e.light || !!n.fullLight
+				done: !!e.light || !e._reset && !!n.fullLight
 			},
 			{
 				name: `Die Wahrheit über ${w}s Vergangenheit`,
 				hint: `Erfahre im Herzen des Archivs die ganze Wahrheit.`,
-				done: !!e.truth || t.step >= 81
+				done: !!e.truth || !e._reset && t.step >= 81
 			},
 			{
 				name: `Zwei unterschiedliche Spielenden`,
-				hint: `Erlebe beide Enden (${(e.endingA || n.endingA ? 1 : 0) + (e.endingB || n.endingB ? 1 : 0)}/2).`,
+				hint: `Erlebe beide Enden (${(e.endingA || !e._reset && n.endingA ? 1 : 0) + (e.endingB || !e._reset && n.endingB ? 1 : 0)}/2).`,
 				done: r
 			},
 			{
 				name: `Ein abgeschlossenes Abenteuer`,
 				hint: `Beende die Hauptgeschichte.`,
-				done: !!e.complete || !!n.gameComplete
+				done: !!e.complete || !e._reset && !!n.gameComplete
 			}
 		];
 	}
@@ -23651,13 +23834,22 @@ var Ya = class {
 	}
 	renderAdmin() {
 		this.box(26, 14, 268, 164, `#ff9ad8`);
-		let e = this.pauseView === `admin` ? `Admin` : this.pauseView === `adminCh` ? `Kapitel wählen` : `Kapitel ${this.adminCh} – Abschnitt wählen`;
+		let e = {
+			admin: `Admin`,
+			adminCh: `Kapitel wählen`,
+			adminSec: `Kapitel ${this.adminCh} – Abschnitt wählen`,
+			adminItems: `Gegenstände & Fragmente`,
+			adminAch: `Achievements freischalten`,
+			adminAchReset: `Achievements zurücksetzen`
+		}[this.pauseView] ?? `Admin`;
 		this.text(e, 160, 20, 11, `#ff9ad8`, `center`, !0);
-		let t = b()?.username ?? ``;
-		this.pauseView === `admin` && this.text(`Angemeldet als ${t} (Sysadmin)`, 160, 34, 7, `#bff6ff`, `center`), this.pauseOptions().forEach((e, t) => {
-			let n = 48 + t * 15, r = t === this.pauseSel, i = this.wrap(e.label, 232, 8)[0];
-			this.text((r ? `▶ ` : `   `) + i, 36, n, 8, r ? `#f2c23c` : `#ffffff`), this.clickTarget(32, n - 2, 256, 15, () => this.pauseSel = t);
-		}), this.god && this.text(`Unverwundbarkeit ist aktiv.`, 160, 155, 7, `#9be36a`, `center`), this.text(`▲ ▼ wählen · Aktion ausführen · Esc zurück`, 160, 165, 7, `#9a93b8`, `center`);
+		let t = b()?.username ?? ``, n = 48;
+		this.pauseView === `admin` && this.text(`Angemeldet als ${t} (Sysadmin)`, 160, 34, 7, `#bff6ff`, `center`), this.pauseView === `adminAchReset` && (this.text(`Möchtest du alle Achievements zurücksetzen?`, 160, 44, 8, `#ffffff`, `center`), n = 66);
+		let r = this.pauseOptions(), i = 7, a = Math.max(0, Math.min(this.pauseSel - 3, r.length - i));
+		r.slice(a, a + i).forEach((e, t) => {
+			let r = a + t, o = n + t * 14, s = r === this.pauseSel, c = this.wrap(e.label, 232, 8)[0];
+			this.text((s ? `▶ ` : `   `) + c, 36, o, 8, s ? `#f2c23c` : `#ffffff`), this.clickTarget(32, o - 2, 256, 14, () => this.pauseSel = r);
+		}), a > 0 && (this.text(`▲`, 278, n, 7, `#ff9ad8`, `center`), this.clickTarget(270, n - 2, 16, 14, () => this.pauseSel = Math.max(0, this.pauseSel - 1))), a + i < r.length && (this.text(`▼`, 278, n + (i - 1) * 14, 7, `#ff9ad8`, `center`), this.clickTarget(270, n + (i - 1) * 14 - 2, 16, 14, () => this.pauseSel = Math.min(r.length - 1, this.pauseSel + 1))), this.god && this.text(`Unverwundbarkeit ist aktiv.`, 160, 152, 7, `#9be36a`, `center`), this.text(`▲ ▼ wählen · Aktion ausführen · Esc zurück`, 160, 164, 7, `#9a93b8`, `center`);
 	}
 	renderAchievements() {
 		this.box(24, 14, 272, 164), this.text(`Achievements`, 160, 20, 11, `#f2c23c`, `center`, !0), this.achievements().forEach((e, t) => {

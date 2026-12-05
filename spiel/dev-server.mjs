@@ -137,10 +137,16 @@ function account(input, req) {
 		case 'me':
 			result = { ok: true, user: publicUser(requireUser(db, input)) };
 			break;
-		case 'ping':
-			touch(requireUser(db, input), req, input.chapter ?? 0, input.section ?? '');
+		case 'ping': {
+			const u = requireUser(db, input);
+			touch(u, req, input.chapter ?? 0, input.section ?? '');
 			result = { ok: true };
+			// Vom Admin angeordnetes Porten genau einmal ausliefern
+			const m = /^(\d+):(\d+)$/.exec(u.teleport ?? '');
+			if (m) result.teleport = { chapter: Number(m[1]), section: Number(m[2]) };
+			u.teleport = '';
 			break;
+		}
 		case 'logout': {
 			const s = db.sessions.find((s) => s.token === sha(String(input.token ?? '')));
 			const u = s && db.users.find((u) => u.id === s.user);
@@ -157,6 +163,16 @@ function account(input, req) {
 			const u = targetUser(db, input, requireAdmin(db, input));
 			u.banned = !!input.banned;
 			if (u.banned) db.sessions = db.sessions.filter((s) => s.user !== u.id);
+			result = { ok: true };
+			break;
+		}
+		case 'admin_teleport': {
+			requireAdmin(db, input);
+			const u = db.users.find((u) => u.id === Number(input.id));
+			if (!u) throw new Fail(404, 'Dieses Konto gibt es nicht.');
+			const chapter = Math.max(1, Math.min(20, Math.floor(Number(input.chapter)) || 1));
+			const section = Math.max(0, Math.min(10, Math.floor(Number(input.section)) || 0));
+			u.teleport = `${chapter}:${section}`;
 			result = { ok: true };
 			break;
 		}
